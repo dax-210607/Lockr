@@ -142,7 +142,9 @@ CREATE TABLE IF NOT EXISTS ledger (
 #### Functions Inside `main.java`
 
 1. **`public static void main(String[] args)`**
-   - **Purpose:** Entry point of the program. Runs an interactive `while(running)` loop printing the menu and executing user choices.
+   - **Purpose:** Entry point of the program.
+   - **Startup Logic:** Automatically calls `db.DatabaseInitializer.initializeDatabase()` to create database `LOCKR` and all 4 tables (`users`, `contracts`, `milestones`, `ledger`) if they do not already exist on the local MySQL server.
+   - **Interactive Loop:** Runs a `while(running)` loop printing the ASCII menu and routing user choices to handler methods.
    - **Error Handling:** Wraps execution in targeted catch blocks:
      - `InsufficientFundsException`: Prints clear rejected transaction message.
      - `IllegalStateException` / `IllegalArgumentException`: Displays business validation errors.
@@ -187,4 +189,29 @@ CREATE TABLE IF NOT EXISTS ledger (
 
 14. **`readBigDecimalInput(String prompt)`**
     - **Purpose:** Robust decimal input reader that enforces valid number formats and prevents negative amounts.
+
+---
+
+## Scope 5: Automated Verification Suite (`TestSystem.java`) & Launch Scripts
+
+### 1. What It Does
+`TestSystem.java` is an automated end-to-end integration test runner that validates all 4 modules sequentially against MySQL without requiring manual menu clicks.
+
+### 2. Verification Flow
+1. **Connection Test:** Verifies JDBC connection and prints MySQL engine version.
+2. **Schema Verification:** Ensures tables `users`, `contracts`, `milestones`, and `ledger` exist.
+3. **Module 1 Test:** Inserts test buyer and seller, verifies balances, and tests `InsufficientFundsException` on overdraft.
+4. **Module 2 Test:** Creates an escrow contract with 2 milestones ($3000.00 and $4000.00) via `ContractDAO` and verifies hydration.
+5. **Module 3 Test:** 
+   - Funds contract via `EscrowEngine.fundContract()` (locks $7000.00).
+   - Releases milestone 1 via `EscrowEngine.releaseMilestone()` (tests 2% fee math: $60.00 fee, $2940.00 seller payout).
+   - Raises a dispute via `EscrowEngine.raiseDispute()`.
+   - Resolves the dispute via `EscrowEngine.resolveDispute()` with full refund ($4000.00) to the buyer.
+6. **Module 4 Test:** Queries `LedgerDAO` to confirm all 4 audit log events were recorded chronologically with exact amounts, fees, and timestamps.
+7. **Cleanup:** Automatically tears down test rows (`contract_id = 8801`, `user_id IN (9001, 9002)`).
+
+### 3. One-Click Batch Scripts
+- **`run.bat`**: Launches the interactive CLI (`main.java`) with the MySQL connector in one double-click.
+- **`test.bat`**: Executes `TestSystem.java` to verify all modules and database connections.
+
 
