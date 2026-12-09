@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS milestones (
     title VARCHAR(255) NOT NULL,
     amount DECIMAL(15, 2) NOT NULL,
     released BOOLEAN NOT NULL DEFAULT FALSE,
+    due_date DATE NULL,
     PRIMARY KEY (contract_id, milestone_id),
     FOREIGN KEY (contract_id) REFERENCES contracts(contract_id) ON DELETE CASCADE
 );

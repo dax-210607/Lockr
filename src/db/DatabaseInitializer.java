@@ -44,8 +44,16 @@ public class DatabaseInitializer {
                     "title VARCHAR(255) NOT NULL, " +
                     "amount DECIMAL(15, 2) NOT NULL, " +
                     "released BOOLEAN NOT NULL DEFAULT FALSE, " +
+                    "due_date DATE NULL, " +
                     "PRIMARY KEY (contract_id, milestone_id), " +
                     "FOREIGN KEY (contract_id) REFERENCES contracts(contract_id) ON DELETE CASCADE);");
+
+            // Safe migration for existing databases missing due_date column
+            try {
+                stmt.executeUpdate("ALTER TABLE milestones ADD COLUMN due_date DATE NULL;");
+            } catch (SQLException ignored) {
+                // Column already exists
+            }
 
             // 4. Ledger Table
             stmt.executeUpdate("CREATE TABLE IF NOT EXISTS ledger (" +

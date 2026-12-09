@@ -47,13 +47,18 @@ public class ContractDAO {
     }
 
     public void addMilestone(Connection con, int contractId, Milestone milestone) throws SQLException {
-        String sql = "INSERT INTO milestones (milestone_id, contract_id, title, amount, released) VALUES (?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO milestones (milestone_id, contract_id, title, amount, released, due_date) VALUES (?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, milestone.getMilestoneId());
             ps.setInt(2, contractId);
             ps.setString(3, milestone.getTitle());
             ps.setBigDecimal(4, milestone.getAmount());
             ps.setBoolean(5, milestone.isReleased());
+            if (milestone.getDueDate() != null) {
+                ps.setDate(6, java.sql.Date.valueOf(milestone.getDueDate()));
+            } else {
+                ps.setNull(6, java.sql.Types.DATE);
+            }
             ps.executeUpdate();
         }
     }
@@ -88,15 +93,17 @@ public class ContractDAO {
                 EscrowContract contract = new EscrowContract(contractId, buyer, seller);
 
                 // Fetch milestones before setting final status (since addMilestone requires CREATED)
-                String sqlMilestones = "SELECT milestone_id, title, amount, released FROM milestones WHERE contract_id = ? ORDER BY milestone_id ASC";
+                String sqlMilestones = "SELECT milestone_id, title, amount, released, due_date FROM milestones WHERE contract_id = ? ORDER BY milestone_id ASC";
                 try (PreparedStatement psMilestones = con.prepareStatement(sqlMilestones)) {
                     psMilestones.setInt(1, contractId);
                     try (ResultSet rsMilestone = psMilestones.executeQuery()) {
                         while (rsMilestone.next()) {
+                            java.sql.Date sqlDate = rsMilestone.getDate("due_date");
                             Milestone m = new Milestone(
                                     rsMilestone.getInt("milestone_id"),
                                     rsMilestone.getString("title"),
-                                    rsMilestone.getBigDecimal("amount")
+                                    rsMilestone.getBigDecimal("amount"),
+                                    sqlDate != null ? sqlDate.toLocalDate() : null
                             );
                             m.setReleased(rsMilestone.getBoolean("released"));
                             contract.addMilestone(m);
