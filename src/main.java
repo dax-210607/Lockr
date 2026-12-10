@@ -15,6 +15,8 @@ import service.ReportExporter;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Scanner;
 
@@ -39,7 +41,7 @@ public class main {
         boolean running = true;
         while (running) {
             printMenu();
-            int choice = readIntInput("Select an option (0-13): ");
+            int choice = readIntInput("Select an option (0-14): ");
             System.out.println();
 
             try {
@@ -83,12 +85,15 @@ public class main {
                     case 13:
                         handleExportReport();
                         break;
+                    case 14:
+                        handleReclaimExpiredContract();
+                        break;
                     case 0:
                         System.out.println("Thank you for using LOCKR. Goodbye!");
                         running = false;
                         break;
                     default:
-                        System.out.println("Invalid selection. Please choose an option between 0 and 13.");
+                        System.out.println("Invalid selection. Please choose an option between 0 and 14.");
                 }
             } catch (InsufficientFundsException ife) {
                 System.out.println("[TRANSACTION REJECTED] Insufficient Funds: " + ife.getMessage());
@@ -125,6 +130,7 @@ public class main {
         System.out.println("11. View Platform Revenue");
         System.out.println("12. Export Audit Ledger to CSV");
         System.out.println("13. Export Contract Report (.txt)");
+        System.out.println("14. Reclaim Expired/Overdue Contract");
         System.out.println(" 0. Exit");
         System.out.println("--------------------------------------------------");
     }
@@ -219,8 +225,9 @@ public class main {
             System.out.print("  Milestone Title: ");
             String title = scanner.nextLine().trim();
             BigDecimal amount = readBigDecimalInput("  Milestone Amount: ");
+            LocalDate dueDate = readOptionalDateInput("  Due Date (YYYY-MM-DD, or press Enter to skip): ");
 
-            contract.addMilestone(new Milestone(milestoneId, title, amount));
+            contract.addMilestone(new Milestone(milestoneId, title, amount, dueDate));
         }
 
         contractDAO.createContract(contract);
@@ -277,11 +284,14 @@ public class main {
             System.out.println("  (No milestones defined)");
         } else {
             for (Milestone m : target.getMilestones()) {
-                System.out.printf("  [%s] #%d - %-25s : $%-10.2f%n",
-                        m.isReleased() ? "RELEASED" : "PENDING ",
+                String statusTag = m.isReleased() ? "RELEASED" : (m.isOverdue() ? "OVERDUE " : "PENDING ");
+                String dueSuffix = m.getDueDate() != null ? " | Due: " + m.getDueDate() : "";
+                System.out.printf("  [%s] #%d - %-25s : $%-10.2f%s%n",
+                        statusTag,
                         m.getMilestoneId(),
                         m.getTitle(),
-                        m.getAmount());
+                        m.getAmount(),
+                        dueSuffix);
             }
         }
         System.out.println("--------------------------------------------------");
@@ -485,6 +495,44 @@ public class main {
             System.out.println("SUCCESS! Report exported to: " + fileName);
         } catch (IOException e) {
             System.out.println("[FILE ERROR] Failed to write report file: " + e.getMessage());
+        }
+    }
+
+    private static void handleReclaimExpiredContract() throws SQLException {
+        System.out.println("=== RECLAIM EXPIRED / OVERDUE CONTRACT ===");
+        int contractId = readIntInput("Enter Contract ID to reclaim: ");
+        EscrowContract contract = contractDAO.findById(contractId);
+        if (contract == null) {
+            System.out.println("Error: Contract #" + contractId + " not found.");
+            return;
+        }
+
+        BigDecimal remaining = contract.getLockedFunds();
+        System.out.println("Contract #" + contractId + " | Status: " + contract.getStatus()
+                + " | Locked Funds: $" + remaining);
+        System.out.print("Confirm reclaiming remaining locked funds to Buyer? (y/n): ");
+        String confirm = scanner.nextLine().trim();
+        if (!confirm.equalsIgnoreCase("y")) {
+            System.out.println("Reclaim canceled.");
+            return;
+        }
+
+        escrowEngine.reclaimExpiredContract(contractId);
+        System.out.println("SUCCESS! Contract #" + contractId + " reclaimed. $" + remaining + " refunded to Buyer.");
+    }
+
+    private static LocalDate readOptionalDateInput(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            String line = scanner.nextLine().trim();
+            if (line.isEmpty()) {
+                return null;
+            }
+            try {
+                return LocalDate.parse(line);
+            } catch (DateTimeParseException e) {
+                System.out.println("Invalid date format. Please use YYYY-MM-DD (e.g., 2026-12-31) or press Enter to skip.");
+            }
         }
     }
 

@@ -340,5 +340,77 @@ public class EscrowEngine {
             }
         }
     }
+
+    public void reclaimExpiredContract(int contractId) throws SQLException {
+        Connection con = null;
+        try {
+            con = DBconnection.getConnection();
+            con.setAutoCommit(false);
+
+            EscrowContract contract = contractDAO.findById(con, contractId);
+            if (contract == null) {
+                throw new IllegalArgumentException("Contract #" + contractId + " not found.");
+            }
+            if (contract.getStatus() != ContractStatus.FUNDED) {
+                throw new IllegalStateException("Only FUNDED contracts can be reclaimed on expiry. Current status: " + contract.getStatus());
+            }
+
+            boolean hasOverdue = false;
+            for (Milestone m : contract.getMilestones()) {
+                if (m.isOverdue()) {
+                    hasOverdue = true;
+                    break;
+                }
+            }
+            if (!hasOverdue) {
+                throw new IllegalStateException("Contract #" + contractId + " has no overdue unreleased milestones.");
+            }
+
+            BigDecimal remainingFunds = contract.getLockedFunds() != null ? contract.getLockedFunds() : BigDecimal.ZERO;
+            user buyer = userDAO.findById(con, contract.getBuyer().getUserId());
+            if (buyer == null) {
+                throw new IllegalStateException("Buyer not found for contract #" + contractId);
+            }
+
+            if (remainingFunds.compareTo(BigDecimal.ZERO) > 0) {
+                buyer.deposit(remainingFunds);
+                userDAO.updateBalance(con, buyer.getUserId(), buyer.getBalance());
+            }
+
+            contract.setLockedFunds(BigDecimal.ZERO);
+            contract.setStatus(ContractStatus.COMPLETED);
+            contractDAO.updateLockedFunds(con, contractId, BigDecimal.ZERO);
+            contractDAO.updateStatus(con, contractId, ContractStatus.COMPLETED);
+
+            ledgerDAO.recordEntry(con, contractId, buyer.getUserId(), "AUTO_EXPIRE_REFUND", remainingFunds, BigDecimal.ZERO,
+                    "Contract #" + contractId + " reclaimed due to overdue milestone(s). Refunded " + remainingFunds + " to Buyer #" + buyer.getUserId());
+
+            con.commit();
+        } catch (Exception ex) {
+            if (con != null) {
+                try {
+                    con.rollback();
+                } catch (SQLException rollbackEx) {
+                    rollbackEx.printStackTrace();
+                }
+            }
+            if (ex instanceof SQLException) {
+                throw (SQLException) ex;
+            } else if (ex instanceof RuntimeException) {
+                throw (RuntimeException) ex;
+            } else {
+                throw new RuntimeException("Unexpected error during contract expiry reclaim: " + ex.getMessage(), ex);
+            }
+        } finally {
+            if (con != null) {
+                try {
+                    con.setAutoCommit(true);
+                    con.close();
+                } catch (SQLException closeEx) {
+                    closeEx.printStackTrace();
+                }
+            }
+        }
+    }
 }
 
