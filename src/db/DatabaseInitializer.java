@@ -60,6 +60,12 @@ public class DatabaseInitializer {
                     "FOREIGN KEY (contract_id) REFERENCES contracts(contract_id) ON DELETE SET NULL, " +
                     "FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE SET NULL);");
 
+            // 5. Platform Treasury Table
+            stmt.executeUpdate("CREATE TABLE IF NOT EXISTS platform_treasury (" +
+                    "treasury_id INT PRIMARY KEY, " +
+                    "total_revenue DECIMAL(15, 2) NOT NULL DEFAULT 0.00);");
+            stmt.executeUpdate("INSERT IGNORE INTO platform_treasury (treasury_id, total_revenue) VALUES (1, 0.00);");
+
         } catch (SQLException e) {
             System.out.println("[DB INIT WARNING] Unable to verify/create tables: " + e.getMessage());
         }

@@ -6,6 +6,7 @@ import MODEL.Milestone;
 import MODEL.user;
 import db.ContractDAO;
 import db.LedgerDAO;
+import db.TreasuryDAO;
 import db.userDAO;
 import service.EscrowEngine;
 
@@ -20,6 +21,7 @@ public class main {
     private static final userDAO userDAO = new userDAO();
     private static final ContractDAO contractDAO = new ContractDAO();
     private static final LedgerDAO ledgerDAO = new LedgerDAO();
+    private static final TreasuryDAO treasuryDAO = new TreasuryDAO();
     private static final EscrowEngine escrowEngine = new EscrowEngine(userDAO, contractDAO, ledgerDAO);
 
     public static void main(String[] args) {
@@ -34,7 +36,7 @@ public class main {
         boolean running = true;
         while (running) {
             printMenu();
-            int choice = readIntInput("Select an option (0-10): ");
+            int choice = readIntInput("Select an option (0-11): ");
             System.out.println();
 
             try {
@@ -69,12 +71,15 @@ public class main {
                     case 10:
                         handleViewLedger();
                         break;
+                    case 11:
+                        handleViewPlatformRevenue();
+                        break;
                     case 0:
                         System.out.println("Thank you for using LOCKR. Goodbye!");
                         running = false;
                         break;
                     default:
-                        System.out.println("Invalid selection. Please choose an option between 0 and 10.");
+                        System.out.println("Invalid selection. Please choose an option between 0 and 11.");
                 }
             } catch (InsufficientFundsException ife) {
                 System.out.println("[TRANSACTION REJECTED] Insufficient Funds: " + ife.getMessage());
@@ -104,6 +109,7 @@ public class main {
         System.out.println(" 8. Raise Dispute on Contract");
         System.out.println(" 9. Resolve Dispute (Refund Buyer or Release Seller)");
         System.out.println("10. View Audit Ledger Log");
+        System.out.println("11. View Platform Revenue");
         System.out.println(" 0. Exit");
         System.out.println("--------------------------------------------------");
     }
@@ -406,6 +412,12 @@ public class main {
                     e.getFee(),
                     e.getDescription());
         }
+    }
+
+    private static void handleViewPlatformRevenue() throws SQLException {
+        System.out.println("=== PLATFORM REVENUE (TREASURY) ===");
+        BigDecimal totalRevenue = treasuryDAO.getTotalRevenue();
+        System.out.printf("Total Accumulated Platform Fees (2%%): $%.2f%n", totalRevenue);
     }
 
     private static int readIntInput(String prompt) {

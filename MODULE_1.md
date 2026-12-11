@@ -1,4 +1,4 @@
-# MODULE 1: User & Database Core Foundation
+        # MODULE 1: User & Database Core Foundation
 
 Module 1 establishes the fundamental account and database connectivity layer for the **LOCKR** escrow system. It defines the participant model (`user`), a custom runtime exception for financial operations (`InsufficientFundsException`), database connection management (`DBconnection`), data access logic (`userDAO`), and the relational MySQL `users` table.
 

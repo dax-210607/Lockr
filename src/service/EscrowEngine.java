@@ -8,6 +8,7 @@ import MODEL.user;
 import db.ContractDAO;
 import db.DBconnection;
 import db.LedgerDAO;
+import db.TreasuryDAO;
 import db.userDAO;
 
 import java.math.BigDecimal;
@@ -22,17 +23,20 @@ public class EscrowEngine {
     private final userDAO userDAO;
     private final ContractDAO contractDAO;
     private final LedgerDAO ledgerDAO;
+    private final TreasuryDAO treasuryDAO;
 
     public EscrowEngine() {
         this.userDAO = new userDAO();
         this.contractDAO = new ContractDAO();
         this.ledgerDAO = new LedgerDAO();
+        this.treasuryDAO = new TreasuryDAO();
     }
 
     public EscrowEngine(userDAO userDAO, ContractDAO contractDAO, LedgerDAO ledgerDAO) {
         this.userDAO = userDAO;
         this.contractDAO = contractDAO;
         this.ledgerDAO = ledgerDAO;
+        this.treasuryDAO = new TreasuryDAO();
     }
 
     public BigDecimal calculateFee(BigDecimal amount) {
@@ -159,6 +163,9 @@ public class EscrowEngine {
             seller.deposit(sellerPayout);
             userDAO.updateBalance(con, seller.getUserId(), seller.getBalance());
 
+            // Credit platform fee to treasury
+            treasuryDAO.addRevenue(con, platformFee);
+
             // Check if all milestones are now released -> contract COMPLETED
             if (contract.areAllMilestonesReleased()) {
                 contract.setStatus(ContractStatus.COMPLETED);
@@ -278,6 +285,8 @@ public class EscrowEngine {
                 user seller = userDAO.findById(con, contract.getSeller().getUserId());
                 seller.deposit(sellerPayout);
                 userDAO.updateBalance(con, seller.getUserId(), seller.getBalance());
+
+                treasuryDAO.addRevenue(con, platformFee);
 
                 ledgerDAO.recordEntry(con, contractId, seller.getUserId(), "RESOLVE_DISPUTE",
                         remainingFunds, platformFee, "Dispute resolved in favor of Seller. Payout: " +

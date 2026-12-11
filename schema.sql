@@ -50,3 +50,10 @@ CREATE TABLE IF NOT EXISTS ledger (
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE SET NULL
 );
 
+-- 5. Platform Treasury Table (Platform Revenue)
+CREATE TABLE IF NOT EXISTS platform_treasury (
+    treasury_id INT PRIMARY KEY,
+    total_revenue DECIMAL(15, 2) NOT NULL DEFAULT 0.00
+);
+INSERT IGNORE INTO platform_treasury (treasury_id, total_revenue) VALUES (1, 0.00);
+
