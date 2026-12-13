@@ -91,6 +91,10 @@ public class main {
                 System.out.println("[SYSTEM ERROR] " + e.getMessage());
             }
 
+            if (running) {
+                System.out.print("\nPress Enter to return to Main Menu...");
+                scanner.nextLine();
+            }
             System.out.println();
         }
     }
