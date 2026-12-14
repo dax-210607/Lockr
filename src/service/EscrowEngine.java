@@ -254,6 +254,14 @@ public class EscrowEngine {
     }
 
     public void resolveDispute(int contractId, boolean refundBuyer) throws SQLException {
+        resolveDisputeSplit(contractId, refundBuyer ? 0 : 100);
+    }
+
+    public void resolveDisputeSplit(int contractId, int sellerPercentage) throws SQLException {
+        if (sellerPercentage < 0 || sellerPercentage > 100) {
+            throw new IllegalArgumentException("Seller percentage must be between 0 and 100.");
+        }
+
         Connection con = null;
         try {
             con = DBconnection.getConnection();
@@ -268,29 +276,29 @@ public class EscrowEngine {
             }
 
             BigDecimal remainingFunds = contract.getLockedFunds();
+            BigDecimal sellerShare = remainingFunds
+                    .multiply(BigDecimal.valueOf(sellerPercentage))
+                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            BigDecimal buyerRefund = remainingFunds.subtract(sellerShare);
 
-            if (refundBuyer) {
-                // Refund 100% of remaining funds to buyer
-                user buyer = userDAO.findById(con, contract.getBuyer().getUserId());
-                buyer.deposit(remainingFunds);
-                userDAO.updateBalance(con, buyer.getUserId(), buyer.getBalance());
+            BigDecimal platformFee = BigDecimal.ZERO;
+            BigDecimal sellerNet = BigDecimal.ZERO;
 
-                ledgerDAO.recordEntry(con, contractId, buyer.getUserId(), "RESOLVE_DISPUTE",
-                        remainingFunds, BigDecimal.ZERO, "Dispute resolved in favor of Buyer. Full refund: " + remainingFunds);
-            } else {
-                // Award remaining funds to seller minus platform fee
-                BigDecimal platformFee = calculateFee(remainingFunds);
-                BigDecimal sellerPayout = remainingFunds.subtract(platformFee);
+            if (sellerShare.compareTo(BigDecimal.ZERO) > 0) {
+                platformFee = calculateFee(sellerShare);
+                sellerNet = sellerShare.subtract(platformFee);
 
                 user seller = userDAO.findById(con, contract.getSeller().getUserId());
-                seller.deposit(sellerPayout);
+                seller.deposit(sellerNet);
                 userDAO.updateBalance(con, seller.getUserId(), seller.getBalance());
 
                 treasuryDAO.addRevenue(con, platformFee);
+            }
 
-                ledgerDAO.recordEntry(con, contractId, seller.getUserId(), "RESOLVE_DISPUTE",
-                        remainingFunds, platformFee, "Dispute resolved in favor of Seller. Payout: " +
-                                sellerPayout + ", Fee: " + platformFee);
+            if (buyerRefund.compareTo(BigDecimal.ZERO) > 0) {
+                user buyer = userDAO.findById(con, contract.getBuyer().getUserId());
+                buyer.deposit(buyerRefund);
+                userDAO.updateBalance(con, buyer.getUserId(), buyer.getBalance());
             }
 
             // Zero out locked funds and complete contract
@@ -298,6 +306,12 @@ public class EscrowEngine {
             contract.setStatus(ContractStatus.COMPLETED);
             contractDAO.updateLockedFunds(con, contractId, BigDecimal.ZERO);
             contractDAO.updateStatus(con, contractId, ContractStatus.COMPLETED);
+
+            int buyerPct = 100 - sellerPercentage;
+            String info = String.format("Dispute resolved (%d%% Seller / %d%% Buyer). Seller Net: %s, Buyer Refund: %s, Fee: %s",
+                    sellerPercentage, buyerPct, sellerNet, buyerRefund, platformFee);
+            int actorId = sellerPercentage >= 50 ? contract.getSeller().getUserId() : contract.getBuyer().getUserId();
+            ledgerDAO.recordEntry(con, contractId, actorId, "RESOLVE_DISPUTE", remainingFunds, platformFee, info);
 
             con.commit();
         } catch (Exception ex) {

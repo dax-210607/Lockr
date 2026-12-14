@@ -390,7 +390,8 @@ public class main {
         System.out.println("  1. Refund 100% remaining funds to Buyer (" + contract.getBuyer().getName() + ")");
         System.out.println(
                 "  2. Release remaining funds to Seller (" + contract.getSeller().getName() + ") minus 2% fee");
-        int resChoice = readIntInput("Enter choice (1 or 2): ");
+        System.out.println("  3. Custom Percentage Split (e.g., 60% Seller / 40% Buyer)");
+        int resChoice = readIntInput("Enter choice (1, 2, or 3): ");
 
         if (resChoice == 1) {
             escrowEngine.resolveDispute(contractId, true);
@@ -399,6 +400,14 @@ public class main {
         } else if (resChoice == 2) {
             escrowEngine.resolveDispute(contractId, false);
             System.out.println("SUCCESS! Dispute resolved in favor of Seller.");
+        } else if (resChoice == 3) {
+            int sellerPct = readIntInput("Enter percentage to award Seller (0-100): ");
+            if (sellerPct < 0 || sellerPct > 100) {
+                System.out.println("Error: Percentage must be between 0 and 100.");
+                return;
+            }
+            escrowEngine.resolveDisputeSplit(contractId, sellerPct);
+            System.out.println("SUCCESS! Dispute resolved with " + sellerPct + "% Seller / " + (100 - sellerPct) + "% Buyer split.");
         } else {
             System.out.println("Invalid choice. Dispute resolution aborted.");
         }
