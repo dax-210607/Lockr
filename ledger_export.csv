@@ -1,0 +1,14 @@
+Entry_ID,Timestamp,Action,Contract_ID,User_ID,Amount,Fee,Description
+5,2026-11-26 01:53:54.0,CREATE_USER,,123,10000.00,0.00,Created user dax with initial balance 10000
+6,2026-11-26 04:27:14.0,CREATE_CONTRACT,1,123,8000.00,0.00,Contract #1 created between Buyer #123 and Seller #1 with 4 milestones.
+7,2026-11-26 04:28:52.0,DEPOSIT,,1,1000.00,0.00,User deposited 1000. New balance: 1500.00
+8,2026-11-26 04:29:19.0,FUND_CONTRACT,1,123,8000.00,0.00,Buyer funded contract #1 with 8000.00
+9,2026-11-26 04:29:53.0,RELEASE_MILESTONE,1,1,2000.00,40.00,"Milestone #1 ('complete the landing page') released. Payout: 1960.00, Platform Fee (2%): 40.00"
+10,2026-11-27 18:08:48.0,CREATE_USER,,1234,20000.00,0.00,Created user aryan with initial balance 20000
+11,2026-11-27 18:14:07.0,CREATE_CONTRACT,12,1,3000.00,0.00,Contract #12 created between Buyer #1 and Seller #2 with 2 milestones.
+12,2026-11-28 12:53:13.0,CREATE_USER,,9,1000.00,0.00,Created user gurshan with initial balance 1000
+13,2026-11-28 13:17:30.0,RAISE_DISPUTE,1,123,6000.00,0.00,Dispute raised: the deliverables were not upto mark
+14,2026-11-28 13:18:01.0,RESOLVE_DISPUTE,1,123,6000.00,0.00,Dispute resolved in favor of Buyer. Full refund: 6000.00
+15,2026-11-28 15:47:46.0,CREATE_USER,,5,10000.00,0.00,Created user aryaan with initial balance 10000
+20,2026-11-28 17:25:16.0,CREATE_USER,,19,10000.00,0.00,Created user daksh. with initial balance 10000
+21,2026-11-28 17:39:31.0,CREATE_USER,,198,1000.00,0.00,Created user shikhar with initial balance 1000

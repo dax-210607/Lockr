@@ -8,8 +8,10 @@ import db.ContractDAO;
 import db.LedgerDAO;
 import db.TreasuryDAO;
 import db.userDAO;
+import service.CsvExporter;
 import service.EscrowEngine;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.List;
@@ -36,7 +38,7 @@ public class main {
         boolean running = true;
         while (running) {
             printMenu();
-            int choice = readIntInput("Select an option (0-11): ");
+            int choice = readIntInput("Select an option (0-12): ");
             System.out.println();
 
             try {
@@ -74,12 +76,15 @@ public class main {
                     case 11:
                         handleViewPlatformRevenue();
                         break;
+                    case 12:
+                        handleExportLedgerCsv();
+                        break;
                     case 0:
                         System.out.println("Thank you for using LOCKR. Goodbye!");
                         running = false;
                         break;
                     default:
-                        System.out.println("Invalid selection. Please choose an option between 0 and 11.");
+                        System.out.println("Invalid selection. Please choose an option between 0 and 12.");
                 }
             } catch (InsufficientFundsException ife) {
                 System.out.println("[TRANSACTION REJECTED] Insufficient Funds: " + ife.getMessage());
@@ -114,6 +119,7 @@ public class main {
         System.out.println(" 9. Resolve Dispute (Refund Buyer or Release Seller)");
         System.out.println("10. View Audit Ledger Log");
         System.out.println("11. View Platform Revenue");
+        System.out.println("12. Export Audit Ledger to CSV");
         System.out.println(" 0. Exit");
         System.out.println("--------------------------------------------------");
     }
@@ -422,6 +428,31 @@ public class main {
         System.out.println("=== PLATFORM REVENUE (TREASURY) ===");
         BigDecimal totalRevenue = treasuryDAO.getTotalRevenue();
         System.out.printf("Total Accumulated Platform Fees (2%%): $%.2f%n", totalRevenue);
+    }
+
+    private static void handleExportLedgerCsv() throws SQLException {
+        System.out.println("=== EXPORT AUDIT LEDGER TO CSV ===");
+        int contractId = readIntInput("Enter Contract ID to filter (or 0 to export ALL entries): ");
+
+        List<LedgerEntry> entries = (contractId > 0)
+                ? ledgerDAO.getEntriesByContractId(contractId)
+                : ledgerDAO.getAllEntries();
+
+        if (entries.isEmpty()) {
+            System.out.println("No ledger entries found to export.");
+            return;
+        }
+
+        String fileName = (contractId > 0)
+                ? "ledger_contract_" + contractId + ".csv"
+                : "ledger_export.csv";
+
+        try {
+            CsvExporter.exportLedgerToCsv(entries, fileName);
+            System.out.println("SUCCESS! Exported " + entries.size() + " ledger entries to: " + fileName);
+        } catch (IOException e) {
+            System.out.println("[FILE ERROR] Failed to write CSV file: " + e.getMessage());
+        }
     }
 
     private static int readIntInput(String prompt) {
