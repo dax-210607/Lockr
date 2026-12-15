@@ -10,6 +10,7 @@ import db.TreasuryDAO;
 import db.userDAO;
 import service.CsvExporter;
 import service.EscrowEngine;
+import service.ReportExporter;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -38,7 +39,7 @@ public class main {
         boolean running = true;
         while (running) {
             printMenu();
-            int choice = readIntInput("Select an option (0-12): ");
+            int choice = readIntInput("Select an option (0-13): ");
             System.out.println();
 
             try {
@@ -79,12 +80,15 @@ public class main {
                     case 12:
                         handleExportLedgerCsv();
                         break;
+                    case 13:
+                        handleExportReport();
+                        break;
                     case 0:
                         System.out.println("Thank you for using LOCKR. Goodbye!");
                         running = false;
                         break;
                     default:
-                        System.out.println("Invalid selection. Please choose an option between 0 and 12.");
+                        System.out.println("Invalid selection. Please choose an option between 0 and 13.");
                 }
             } catch (InsufficientFundsException ife) {
                 System.out.println("[TRANSACTION REJECTED] Insufficient Funds: " + ife.getMessage());
@@ -120,6 +124,7 @@ public class main {
         System.out.println("10. View Audit Ledger Log");
         System.out.println("11. View Platform Revenue");
         System.out.println("12. Export Audit Ledger to CSV");
+        System.out.println("13. Export Contract Report (.txt)");
         System.out.println(" 0. Exit");
         System.out.println("--------------------------------------------------");
     }
@@ -452,6 +457,25 @@ public class main {
             System.out.println("SUCCESS! Exported " + entries.size() + " ledger entries to: " + fileName);
         } catch (IOException e) {
             System.out.println("[FILE ERROR] Failed to write CSV file: " + e.getMessage());
+        }
+    }
+
+    private static void handleExportReport() throws SQLException {
+        System.out.println("=== EXPORT CONTRACT REPORT (.TXT) ===");
+        int contractId = readIntInput("Enter Contract ID: ");
+
+        EscrowContract contract = contractDAO.findById(contractId);
+        if (contract == null) {
+            System.out.println("Error: Contract #" + contractId + " not found.");
+            return;
+        }
+
+        List<LedgerEntry> entries = ledgerDAO.getEntriesByContractId(contractId);
+        try {
+            String fileName = ReportExporter.exportContractReport(contract, entries);
+            System.out.println("SUCCESS! Report exported to: " + fileName);
+        } catch (IOException e) {
+            System.out.println("[FILE ERROR] Failed to write report file: " + e.getMessage());
         }
     }
 
